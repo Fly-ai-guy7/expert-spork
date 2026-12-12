@@ -3,8 +3,8 @@
 const E = window.Engine, SY = window.SYMBOLS, NAMES = window.SYMBOL_NAMES;
 const $ = (id) => document.getElementById(id);
 const BETS = [40, 80, 200, 400, 1000, 2000, 5000, 10000, 25000, 50000, 100000, 250000];
-const START_BAL = 1000000;
-const RESET_BAL = 100000000;   // manual Reset button and automatic refill when the balance can't cover the minimum bet
+const START_BAL = 100000000;   // fresh sessions start here
+const RESET_BAL = START_BAL;   // manual Reset button and automatic refill when the balance can't cover the minimum bet
 const TIER = { big: 20, mega: 50, epic: 200 };          // x bet
 const fmt = (n) => Math.round(n).toLocaleString('en-GB');
 
@@ -14,8 +14,9 @@ const store = {
   set(k, v) { try { localStorage.setItem('th_' + k, JSON.stringify(v)); } catch (e) { /* private mode */ } }
 };
 const freshLife = () => ({ strikes: 0, jackpots: 0, features: 0, gambleWon: 0, gambleLost: 0, hist: [], top: [], herds: {} });
-// v3 economy: balance and stats restart at 1,000,000
-if (store.get('ver', 1) < 3) { store.set('bal', START_BAL); store.set('bet', 1); store.set('stats', { spins: 0, wagered: 0, won: 0, biggest: 0, features: 0, hist: [] }); store.set('life', freshLife()); store.set('ver', 3); }
+// v3 economy reset; v4: balance starts at 100,000,000
+if (store.get('ver', 1) < 3) { store.set('bal', START_BAL); store.set('bet', 1); store.set('stats', { spins: 0, wagered: 0, won: 0, biggest: 0, features: 0, hist: [] }); store.set('life', freshLife()); store.set('ver', 4); }
+else if (store.get('ver', 1) < 4) { store.set('bal', START_BAL); const l = Object.assign(freshLife(), store.get('life', {})); l.hist = []; store.set('life', l); store.set('ver', 4); }
 const st = {
   bal: store.get('bal', START_BAL), betIdx: store.get('bet', 1),
   busy: false, quick: false, autoLeft: 0, free: false, fsLeft: 0, fsWin: 0, practice: false, forceJackpot: null,
@@ -625,7 +626,7 @@ $('pStrike').onclick = () => practiceRun(() => {
 function showStats() {
   const s = st.stats, rtp = s.wagered ? (s.won / s.wagered * 100).toFixed(1) + '%' : '—', net = st.bal - START_BAL;
   const cell = (k, v, cls) => `<div class="box"><b>${k}</b><span class="${cls || ''}">${v}</span></div>`;
-  $('statGrid').innerHTML = cell('SPINS', fmt(s.spins)) + cell('SESSION RTP', rtp) + cell('NET VS 1M START', (net >= 0 ? '+' : '−') + fmt(Math.abs(net)), net >= 0 ? 'up' : 'down') + cell('BIGGEST WIN', fmt(s.biggest))
+  $('statGrid').innerHTML = cell('SPINS', fmt(s.spins)) + cell('SESSION RTP', rtp) + cell('NET VS 100M START', (net >= 0 ? '+' : '−') + fmt(Math.abs(net)), net >= 0 ? 'up' : 'down') + cell('BIGGEST WIN', fmt(s.biggest))
     + cell('FEATURES', st.life.features) + cell('THUNDERSTRIKES', st.life.strikes) + cell('JACKPOTS', st.life.jackpots) + cell('GAMBLES W/L', st.life.gambleWon + ' / ' + st.life.gambleLost);
   $('topWins').innerHTML = st.life.top.length ? st.life.top.map((w, i) => `<li><span>${i + 1}</span><b>${fmt(w.win)}</b><i>${w.x.toFixed(0)}× @ ${fmt(w.bet)} · ${w.kind}</i></li>`).join('') : '<li class="mut">Nothing yet</li>';
   $('achGrid').innerHTML = ACH.map((a) => `<div class="ach ${st.ach[a.id] ? 'got' : ''}" title="${a.d}"><b>${st.ach[a.id] ? '🏆' : '🔒'} ${a.n}</b><span>${a.d}</span></div>`).join('');
